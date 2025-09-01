@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimal Notepad</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-pen"></i> Minimal Notepad</h1>
+            <p>Create and share notes with custom URLs</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="create">Create Note</button>
+            <button class="tab-btn" data-tab="access">Access Note</button>
+        </div>
+
+        <main>
+            <!-- Create Note Section -->
+            <section id="create" class="tab-content active">
+                <div class="form-group">
+                    <label for="note-content">Your Note</label>
+                    <textarea id="note-content" placeholder="Type your note here..." rows="6"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="note-slug">Custom URL <span class="optional">(optional)</span></label>
+                        <input type="text" id="note-slug" placeholder="my-note">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="note-password">Password <span class="optional">(optional)</span></label>
+                        <input type="password" id="note-password" placeholder="Set a password">
+                    </div>
+                </div>
+
+                <button class="btn-primary" id="create-btn">Create Note</button>
+
+                <div id="create-result" class="hidden">
+                    <div class="success-box">
+                        <h3><i class="fas fa-check-circle"></i> Note Created Successfully!</h3>
+                        <p>Your note is available at:</p>
+                        <div class="note-link">
+                            <a id="note-link" href="#" target="_blank"></a>
+                            <button class="btn-copy" id="copy-link"><i class="fas fa-copy"></i></button>
+                        </div>
+                        <p id="password-info" class="password-info"></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Access Note Section -->
+            <section id="access" class="tab-content hidden">
+                <div class="form-group">
+                    <label for="access-slug">Note URL</label>
+                    <input type="text" id="access-slug" placeholder="Enter note URL">
+                </div>
+
+                <div class="form-group">
+                    <label for="access-password">Password <span class="optional">(if required)</span></label>
+                    <input type="password" id="access-password" placeholder="Enter password">
+                </div>
+
+                <button class="btn-primary" id="access-btn">Access Note</button>
+
+                <div id="access-result" class="hidden">
+                    <div class="note-box">
+                        <div class="note-header">
+                            <h3 id="note-title"></h3>
+                            <span class="note-date" id="note-date"></span>
+                        </div>
+                        <div class="note-content" id="note-content-display"></div>
+                        <div class="note-meta">
+                            <span id="note-views"></span>
+                            <span id="note-protection"></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div class="notification hidden" id="notification">
+            <span id="notification-text"></span>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching functionality
+        document.querySelectorAll('.tab-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons and content
+                document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.add('hidden'));
+                
+                // Add active class to clicked button and corresponding content
+                button.classList.add('active');
+                document.getElementById(button.dataset.tab).classList.remove('hidden');
+            });
+        });
+
+        // Generate a random ID for notes
+        function generateId() {
+            return Math.random().toString(36).substring(2, 10);
+        }
+
+        // Show notification
+        function showNotification(message, isSuccess = true) {
+            const notification = document.getElementById('notification');
+            const notificationText = document.getElementById('notification-text');
+            
+            notificationText.textContent = message;
+            notification.classList.remove('hidden');
+            notification.className = isSuccess ? 'notification success' : 'notification error';
+            
+            setTimeout(() => {
+                notification.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Create a new note
+        document.getElementById('create-btn').addEventListener('click', () => {
+            const content = document.getElementById('note-content').value.trim();
+            let slug = document.getElementById('note-slug').value.trim();
+            const password = document.getElementById('note-password').value;
+            
+            // Validate content
+            if (!content) {
+                showNotification('Please enter note content', false);
+                return;
+            }
+            
+            // Generate slug if not provided
+            if (!slug) {
+                slug = generateId();
+            } else {
+                // Sanitize slug
+                slug = slug.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+            }
+            
+            // Check if slug already exists (in a real app, this would check the server)
+            if (localStorage.getItem(`note-${slug}`)) {
+                showNotification('This URL is already taken. Please choose a different one.', false);
+                return;
+            }
+            
+            // Create note object
+            const note = {
+                content: content,
+                password: password || null,
+                createdAt: new Date().toISOString(),
+                views: 0
+            };
+            
+            // Save to localStorage (simulating database)
+            localStorage.setItem(`note-${slug}`, JSON.stringify(note));
+            
+            // Display success message with link
+            const noteLink = `${window.location.origin}${window.location.pathname}#${slug}`;
+            document.getElementById('note-link').textContent = noteLink;
+            document.getElementById('note-link').href = noteLink;
+            
+            if (password) {
+                document.getElementById('password-info').textContent = `Password protected: Yes`;
+            } else {
+                document.getElementById('password-info').textContent = `Password protected: No`;
+            }
+            
+            document.getElementById('create-result').classList.remove('hidden');
+            showNotification('Note created successfully!');
+            
+            // Clear form
+            document.getElementById('note-content').value = '';
+            document.getElementById('note-slug').value = '';
+            document.getElementById('note-password').value = '';
+        });
+
+        // Access an existing note
+        document.getElementById('access-btn').addEventListener('click', () => {
+            let slug = document.getElementById('access-slug').value.trim();
+            const password = document.getElementById('access-password').value;
+            
+            // Extract slug from URL if full URL is provided
+            if (slug.includes('/')) {
+                const urlParts = slug.split('/');
+                slug = urlParts[urlParts.length - 1];
+            }
+            
+            // Remove hash if present
+            if (slug.startsWith('#')) {
+                slug = slug.substring(1);
+            }
+            
+            if (!slug) {
+                showNotification('Please enter a note URL', false);
+                return;
+            }
+            
+            // Get note from localStorage
+            const noteData = localStorage.getItem(`note-${slug}`);
+            
+            if (!noteData) {
+                showNotification('Note not found. Please check the URL.', false);
+                return;
+            }
+            
+            const note = JSON.parse(noteData);
+            
+            // Check password
+            if (note.password && note.password !== password) {
+                showNotification('Incorrect password', false);
+                return;
+            }
+            
+            // Update views
+            note.views = (note.views || 0) + 1;
+            localStorage.setItem(`note-${slug}`, JSON.stringify(note));
+            
+            // Display note
+            document.getElementById('note-title').textContent = `Note: ${slug}`;
+            document.getElementById('note-content-display').textContent = note.content;
+            
+            const created = new Date(note.createdAt).toLocaleString();
+            document.getElementById('note-date').textContent = `Created: ${created}`;
+            document.getElementById('note-views').textContent = `Views: ${note.views}`;
+            document.getElementById('note-protection').textContent = note.password ? 
+                'Password protected: Yes' : 'Password protected: No';
+            
+            document.getElementById('access-result').classList.remove('hidden');
+            showNotification('Note accessed successfully!');
+            
+            // Clear form
+            document.getElementById('access-slug').value = '';
+            document.getElementById('access-password').value = '';
+        });
+
+        // Copy link to clipboard
+        document.getElementById('copy-link').addEventListener('click', () => {
+            const link = document.getElementById('note-link').href;
+            navigator.clipboard.writeText(link).then(() => {
+                showNotification('Link copied to clipboard!');
+            });
+        });
+
+        // Check if URL has a hash and try to access the note
+        function checkUrlHash() {
+            if (window.location.hash) {
+                const slug = window.location.hash.substring(1);
+                // Switch to access tab
+                document.querySelector('[data-tab="access"]').click();
+                document.getElementById('access-slug').value = slug;
+                
+                // Small delay to allow UI to update
+                setTimeout(() => {
+                    document.getElementById('access-btn').click();
+                }, 100);
+            }
+        }
+
+        // Initialize the application
+        window.addEventListener('load', () => {
+            checkUrlHash();
+        });
+    </script>
+</body>
+</html>
